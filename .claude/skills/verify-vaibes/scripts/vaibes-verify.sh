@@ -119,10 +119,6 @@ TRUST
   for s in agent-role grok pi; do
     if command -v "$s" >/dev/null; then echo "info $s: $(command -v "$s")"; else echo "info $s: not on PATH"; fi
   done
-  # The T3 Code desktop app installs its CLI launcher outside PATH.
-  if command -v t3 >/dev/null; then echo "info t3: $(command -v t3)"
-  elif [[ -x "$HOME/.t3/bin/t3" ]]; then echo "info t3: $HOME/.t3/bin/t3 (desktop launcher, not on PATH)"
-  else echo "info t3: not installed"; fi
   (( ok )) && echo "doctor: healthy" || { echo "doctor: NOT healthy"; exit 1; }
 }
 

@@ -8,10 +8,9 @@ Use the runtime the user names in the request. Otherwise use the first that appl
 
 1. [herdr](herdr.md), when `HERDR_ENV=1` and `herdr status server` succeeds. `HERDR_ENV` alone is not enough: a process started from a herdr pane inherits it.
 2. [rex](rex.md), when `REX_SESSION` is set and `rex whoami` reports that session. `REX_SESSION` alone is not enough: a process started from a Rex pane inherits it. A herdr pane opened inside Rex inherits it too, and herdr wins there because it comes first.
-3. [t3code](t3code.md), when its Detect succeeds: the T3 Code server is running and knows the repo.
-4. [headless](headless.md) otherwise.
+3. [headless](headless.md) otherwise.
 
-Detection never starts a server. A runtime page that cannot run a role names the runtime that runs it instead; for example, T3 Code runs the reviewer headless.
+Detection never starts a server. A runtime page that cannot run a role names the runtime that runs it instead; for example, Rex runs a Codex role headless.
 
 ## Operations
 
