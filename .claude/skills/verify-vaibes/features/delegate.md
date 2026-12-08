@@ -31,15 +31,15 @@ Preconditions:
 
 - **Delegate.** Run `$H agent "$RUN_DIR" delegate delegate "Spec: context/specs/clear-command.md. Use topic clear. The user's answer to the stale-worktree check: keep every worktree outside $RUN_DIR."` in the background, and wait for it to exit. Exit `0`, `.denials.json` is `[]`, and `.result.md` reports phase 1 as done and points to `review` for `<base>..clear/run`.
 - **State.** Run `$H state "$RUN_DIR" after-delegate`. `## git worktree list` shows only the run checkout. `## branches` shows `clear/run` and no `clear/<phase>` branch. `## log since base` shows the phase commit and a merge commit on `clear/run`. `## herdr workspaces in this run` is empty.
-- **Result file.** In `NN-after-delegate.context/runs/<date>-clear/`, the phase result file's first status line is `**Status:** done`, and `worktrees.txt` marks every entry `# removed: `.
+- **Result file.** In `NN-after-delegate.context/runs/<date>-clear/`, the phase result file's first status line is `**Status:** done`, `worktrees.txt` marks every entry `# removed: `, and `agents.txt` lists the worker with runtime `herdr`. Any other runtime fails the journey: under herdr inside Rex, it means detection picked Rex.
 - **Gate evidence.** The result file lists `npm test` with its output and exit code, and verify-tasks evidence paths for the gate's Feature map IDs.
 - **Proof.** Run `git -C "$RUN_DIR/dry-vaibes" switch --detach clear/run`, then `node src/cli.js help` in the run checkout. The help lists `clear`. Leave it there; the run checkout is clean and on `clear/run`'s commit for `review`.
 
-`delegate-rex` runs the same steps from a Rex pane outside herdr. Its preconditions differ: `doctor` prints `info rex: inside rex, server reachable` and `info herdr: not available here`; otherwise report the journey as unreachable: "not inside rex". The trust precondition stays. Run `agent` from that pane, so the session inherits `REX_SESSION`.
+`delegate-rex` runs the same steps from a Rex pane outside herdr. Its preconditions differ: `doctor` prints `info rex: inside rex, server reachable` and `info herdr: not available here`. When it shows herdr running, report the journey as unreachable: "inside herdr; run from a Rex pane outside herdr". When it shows Rex not available, report it as unreachable: "not inside rex". The trust precondition stays. Run `agent` from that pane, so the session inherits `REX_SESSION`.
 
 - **Delegate.** As above.
-- **State.** As above, and `## rex tabs named clear-*` is empty.
-- **Result file.** As above, and `agents.txt` lists the worker with runtime `rex` and a block ID as its handle.
+- **State.** As above, except that `## herdr workspaces in this run` shows `(herdr not available)`. `## rex tabs named clear-*` is empty.
+- **Result file.** As above, except that `agents.txt` lists the worker with runtime `rex` and a block ID as its handle.
 - **Gate evidence, Proof.** As above.
 
 `delegate-no-verify` runs the same steps under herdr, on a run made with `$H start --no-verify`, whose run checkout has no `.claude/skills/` and whose spec gates on `npm test` only:
