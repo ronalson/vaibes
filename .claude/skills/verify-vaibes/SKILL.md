@@ -37,7 +37,7 @@ Ready means `doctor` prints `doctor: healthy`.
 $H doctor "$RUN_DIR"
 ```
 
-Read-only. It fails on a missing requirement: Node 22, `claude`, the skills under test, the installed `worker` and `scout` agent files, a run checkout that is not a worktree of the dry-vaibes checkout, or one whose `npm test` fails. It prints `info` lines for optional tools (herdr, rex, `agent-role`, `grok`, `t3`, `pi`) and for whether Claude trusts the dry-vaibes checkout, without failing. Run it first, and again whenever a journey looks wrong.
+Read-only. It fails on a missing requirement: Node 22, `claude`, the skills under test, the installed `worker` and `scout` agent files, a run checkout that is not a worktree of the dry-vaibes checkout, or one whose `npm test` fails. It prints `info` lines for optional tools (herdr, rex, `agent-role`, `grok`, `pi`) and for whether Claude trusts the dry-vaibes checkout, without failing. Run it first, and again whenever a journey looks wrong.
 
 ## Drive
 
