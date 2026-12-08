@@ -115,6 +115,7 @@ TRUST
   else echo "info claude trust: $SRC is not trusted; interactive workers will stop on the trust screen"; fi
   # Optional tools: each journey's preconditions say which it needs.
   if [[ "${HERDR_ENV:-}" == 1 ]] && herdr status server >/dev/null 2>&1; then echo "info herdr: inside herdr, server running"; else echo "info herdr: not available here"; fi
+  if in_rex; then echo "info rex: inside rex, server reachable"; else echo "info rex: not available here"; fi
   for s in agent-role grok pi; do
     if command -v "$s" >/dev/null; then echo "info $s: $(command -v "$s")"; else echo "info $s: not on PATH"; fi
   done
@@ -168,7 +169,8 @@ PY
 }
 
 # Records what the run left behind: its worktrees, its $TOPIC/* branches and
-# their commits, the run folder, and any herdr workspaces inside this run.
+# their commits, the run folder, any herdr workspaces inside this run, and Rex
+# tabs named after the topic.
 # The dry-vaibes checkout's other worktrees and branches are left out.
 cmd_state() {
   need_run "${1:-}"
@@ -181,6 +183,7 @@ cmd_state() {
     echo; echo "## status"; git -C "$APP" status --short
     echo; echo "## run folders"; find "$APP/context/runs" -type f 2>/dev/null | sed "s|$APP/||" | sort
     echo; echo "## herdr workspaces in this run"; herdr_workspaces
+    echo; echo "## rex tabs named $TOPIC-*"; rex_tabs
   } >"$base.state.txt" 2>&1
   mkdir -p "$base.context"
   cp -R "$APP/context/." "$base.context/" 2>/dev/null
@@ -200,6 +203,26 @@ for w in json.load(sys.stdin)["result"]["workspaces"]:
 ' "$RUN_DIR"
 }
 
+# True inside a pane of a live Rex session, as the rex runtime page detects it.
+in_rex() {
+  [[ -n "${REX_SESSION:-}" ]] && command -v rex >/dev/null &&
+    rex --autostart=false whoami --json 2>/dev/null | python3 -c '
+import json, os, sys
+sys.exit(0 if json.load(sys.stdin).get("session_id") == os.environ["REX_SESSION"] else 1)'
+}
+
+# Tabs in this Rex session named after the run's topic, as delegate names worker
+# tabs. Another session's tabs are not listed.
+rex_tabs() {
+  in_rex || { echo "(rex not available)"; return; }
+  rex window ls -s "$REX_SESSION" --json 2>/dev/null | python3 -c '
+import json, sys
+for w in json.load(sys.stdin)["windows"]:
+    if w.get("label", "").startswith(sys.argv[1] + "-"):
+        print(w["window_id"], w["label"])
+' "$TOPIC"
+}
+
 cmd_cleanup() {
   need_run "${1:-}"
   cmd_state "$RUN_DIR" cleanup-before >/dev/null
@@ -214,6 +237,9 @@ cmd_cleanup() {
       else echo "could not close herdr workspace $id ($path); close it by hand"; fi
     done <<<"$ws"
   fi
+  # Tab labels are not unique to this run, so report leftovers instead of closing them.
+  local tabs; tabs="$(rex_tabs | grep -v '^(' || true)"
+  [[ -z "$tabs" ]] || printf 'rex tab left open, close it by hand if this run made it: %s\n' "${tabs//$'\n'/; }"
   rm -rf "$APP" "$APP.worktrees"
   git -C "$SRC" worktree prune
   # start refused to begin while $TOPIC/* branches existed, so these are the run's.

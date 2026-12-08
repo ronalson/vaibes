@@ -36,5 +36,5 @@ Each feature file starts with an H1 title, one paragraph describing the behavior
 ## Features
 
 - [Break down a spec](./breakdown.md) covers writing phases into a spec with complete Validation.
-- [Delegate a spec](./delegate.md) covers a one-phase run under herdr, from worktree to merged run branch and cleanup.
-- [Review a run](./review.md) covers a reviewer pass on a run branch and the verdict report.
+- [Delegate a spec](./delegate.md) covers a one-phase run under herdr and under Rex, from worktree to merged run branch and cleanup.
+- [Review a run](./review.md) covers a reviewer pass on a run branch and the verdict report, under herdr and under Rex.
