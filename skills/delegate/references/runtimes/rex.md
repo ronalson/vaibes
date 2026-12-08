@@ -87,14 +87,16 @@ for i in $(seq 60); do
 done; echo "$s"
 ```
 
-- `idle`: ready. Send the first prompt.
-- `blocked`: waiting for the user, for example on a folder-trust screen. Read the screen as in [Read](#read) and report. Never type into the pane.
+- `idle`: ready, if the screen agrees. Before the first prompt, read the screen as in [Read](#read). If it shows a trust or approval screen, the agent is waiting for the user even though it reports `idle`: report it and send nothing. Otherwise send the first prompt.
+- `blocked`: waiting for the user, for example on a folder-trust screen. Read the screen and report. Never type into the pane.
 - `none` after 60 s: the agent never reported. Read the screen and report.
+- `working` after 60 s: the agent started a turn before any prompt. Read the screen and report.
 - `error`: read the screen and report.
+- Empty: the status read itself failed, for example because the pane is gone. Read the screen if the pane still exists, and report.
 
 ## Send
 
-Read the state first. Send only when it is `idle` or `done`, and never to your own pane, `$REX_BLOCK`:
+Read the state first. Send only when it is `idle` or `done`, and never to your own pane, `$REX_BLOCK`. Before the first prompt to an agent, also read the screen, as [the ready check](#wait-until-the-agent-is-ready) says, and send nothing if it shows a trust or approval screen. A tool can report `idle` there; for example, herdr sees Grok as `idle` on its trust prompt, and no run here has seen Grok's trust screen under Rex.
 
 ```bash
 rex send -s "$REX_SESSION" -b <block> 'Read the packet at <path> and do what it says.'
