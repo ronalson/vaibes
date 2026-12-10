@@ -108,7 +108,9 @@ def agy_agent(role: str) -> str:
     """Build an agy agent file whose system prompt is the role's rules.
 
     agy has no flag for extra rules, so they go in the agent file. Its only tool
-    is read_file, which leaves out commands, web search and subagents.
+    is read_file, which leaves out commands, web search and subagents. An
+    allow-list of read commands is not used: in print mode, any other command
+    the agent tries ends its turn with no reply.
     """
     header = (
         "---\n"

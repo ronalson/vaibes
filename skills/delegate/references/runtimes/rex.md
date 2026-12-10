@@ -67,7 +67,7 @@ Keep `.block_ids[0]` as the handle in `agents.txt`, and write `.window_id` as th
 
 ### Scouts and the reviewer
 
-Each gets a split of the `agents` tab, running its [role command](../roles.md#roles) from the directory it reads. `agy` roles are the exception: start them [headless](headless.md#start) from your own pane, with `headless` as the runtime in `agents.txt`. Split wide panes right and tall panes below; the anchor is the pane from [Prepare](#prepare) or the last split.
+Each gets a split of the `agents` tab, running its [role command](../roles.md#roles) from the directory it reads. `agy` roles are the exception: start them [headless](headless.md#start) from your own pane, with `headless` as the runtime in `agents.txt`. The new pane has no `claude` or `agy` process above it, so give the reviewer its tool explicitly: `agent-role reviewer --via claude`, after `agent-role reviewer --which` in your own pane printed `claude`. Split wide panes right and tall panes below; the anchor is the pane from [Prepare](#prepare) or the last split.
 
 ```bash
 rex split -s "$REX_SESSION" -b <anchor> --split=right -c <dir> --focus=false --json -- agent-role <role> ...

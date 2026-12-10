@@ -63,7 +63,7 @@ If `agent start` still returns `agent_pane_busy`, wait a moment and retry once b
 
 ### Claude roles
 
-Claude roles start under herdr directly: the worker, the Claude scout, and the Claude reviewer. Use this for the Claude scout and reviewer instead of `agent-role`: `agent start --kind claude` waits until the agent is ready, which a `pane run` start does not. The args are the [worker command](../roles.md#worker-command) or the Claude scout's or reviewer's args from [../roles.md](../roles.md#roles), without the leading `claude`.
+Claude roles start under herdr directly: the worker, the Claude scout, and the Claude reviewer. Start the Claude reviewer only when `agent-role reviewer --which`, run in your own pane, prints `claude`; a pane herdr starts can't tell who called it. Use this for the Claude scout and reviewer instead of `agent-role`: `agent start --kind claude` waits until the agent is ready, which a `pane run` start does not. The args are the [worker command](../roles.md#worker-command) or the Claude scout's or reviewer's args from [../roles.md](../roles.md#roles), without the leading `claude`.
 
 ```bash
 herdr agent start <name> --kind claude --pane <pane> -- <claude args>

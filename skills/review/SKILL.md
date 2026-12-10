@@ -14,7 +14,7 @@ Roles, starting, waiting, and reading back follow `delegate`'s [roles](../delega
 - `<base>..<head>`: usually `<base>..<topic>/run`, as `delegate` reports at the end.
 - The spec in `<repo>/context/specs/` with `## Validation` and, when it went through `breakdown`, `## Phases`.
 - The run folder `<repo>/context/runs/<date>-<topic>/`. Reuse `delegate`'s; create it when reviewing a diff that `delegate` did not produce.
-- The reviewer: always a different model family from you. `agent-role reviewer` with no `--via` picks it: `agy` when you are Claude, Claude on Opus when you are Antigravity. Use Pi (`--via pi`) only when the user asks and `pi` is installed.
+- The reviewer: always a different model family from you, `agy` when you are Claude and Claude when you are Antigravity. To get its tool, run `agent-role reviewer --which` in your own shell; it prints `agy` or `claude`. Use Pi (`--via pi`) only when the user asks and `pi` is installed.
 
 Stop and ask when the range is empty, the spec has no `## Validation` section, or the user has not said which spec the diff implements.
 
@@ -33,7 +33,7 @@ The reviewer reads files, so it needs a checkout at `<head>`. Use an existing cl
 1. **Packet.** Write the diff and commit list into the run folder and the review packet from [references/review-packet.md](references/review-packet.md). Read it before writing the packet.
 2. **Scouts, when the diff warrants it.** A diff that changes a shared interface, a Review risk area, or code with callers outside the diff gets a scout per question: where the callers are, what else depends on the changed behavior. Use the scout roles in [roles.md](../delegate/references/roles.md#roles) with a read-only packet (Goal, Use, Return, Stop if). Small, self-contained diffs need none. Scout answers go to you, not to the reviewer.
 3. **Reviewer.** Start it with the Start operation, with the review checkout as its working directory. When the chosen runtime cannot run the reviewer, start it where that runtime's page says; the `agy` reviewer always runs [headless](../delegate/references/runtimes/headless.md#start).
-   - Default: `agent-role reviewer`
+   - Default: `agent-role reviewer --via <tool>`, with the tool from `--which`. Pass it even though `agent-role` picks the same one in your shell: a pane that Rex or herdr starts can't tell who called it, and would start `agy` for an Antigravity caller.
    - Pi: `agent-role reviewer --via pi --session-dir <run folder>/reviewer`
 
    Name the agent `reviewer` and record it in `agents.txt`. Before the first prompt, check with the Read operation that it is not waiting on a trust prompt, then prompt: "Read the packet at `<path>` and do what it says."
