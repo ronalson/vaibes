@@ -63,7 +63,7 @@ If `agent start` still returns `agent_pane_busy`, wait a moment and retry once b
 
 ### Claude roles
 
-Claude roles start under herdr directly, the worker and the Claude scout alike. Use this for the Claude scout instead of `agent-role scout`: `agent start --kind claude` waits until the agent is ready, which a `pane run` start does not. The args are the [worker command](../roles.md#worker-command) or the Claude scout's args from [../roles.md](../roles.md#roles), without the leading `claude`.
+Claude roles start under herdr directly: the worker, the Claude scout, and the Claude reviewer. Start the Claude reviewer only when `agent-role reviewer --which`, run in your own pane, prints `claude`; a pane herdr starts can't tell who called it. Use this for the Claude scout and reviewer instead of `agent-role`: `agent start --kind claude` waits until the agent is ready, which a `pane run` start does not. The args are the [worker command](../roles.md#worker-command) or the Claude scout's or reviewer's args from [../roles.md](../roles.md#roles), without the leading `claude`.
 
 ```bash
 herdr agent start <name> --kind claude --pane <pane> -- <claude args>
@@ -76,9 +76,9 @@ For a worker, the prompt is `Read the packet at <path> and do what it says. If y
 
 For several workers, repeat these lines per worker with the values written out, or use a function with positional arguments. Don't loop over a string and split it with `set -- $var`: zsh doesn't split unquoted variables, so every command gets one empty or joined argument.
 
-### Grok and Pi roles
+### Pi roles
 
-`agent start --kind` runs that kind's own executable, so it cannot wrap `agent-role`. Start Grok or Pi roles as a pane command, wait until herdr detects the agent in that pane, then name it. `<kind>` is `grok` or `pi`:
+`agent start --kind` runs that kind's own executable, so it cannot wrap `agent-role`. Start Pi roles as a pane command, wait until herdr detects the agent in that pane, then name it. `<kind>` is `pi`:
 
 ```bash
 herdr pane run <pane> "agent-role <role> --via <kind> ..."
@@ -90,9 +90,13 @@ herdr agent rename <pane> <name>
 herdr agent prompt <name> "Read the packet at <path> and do what it says."
 ```
 
-If the loop ends without a match, read the pane with `--source visible` and report. For Grok you can first wait for its session line: `herdr pane wait-output <pane> --source recent-unwrapped --match 'agent-role: grok session' --timeout 20000`.
+If the loop ends without a match, read the pane with `--source visible` and report.
 
-The Grok start is tested; the Pi start is not yet tested end to end. Grok and Pi keep their own trust lists, and herdr reports Grok as `idle` while its trust prompt is open, so read the pane with `--source visible` before the first prompt.
+The Pi start is not yet tested end to end. Pi keeps its own trust list, so read the pane with `--source visible` before the first prompt.
+
+### `agy` roles
+
+An interactive `agy` conversation can't be read back reliably, so `agy` roles, including the reviewer when you are Claude, run [headless](headless.md#start) under herdr too: start them from your own pane in the background, with `headless` as the runtime in `agents.txt`.
 
 ## Send
 
@@ -124,7 +128,6 @@ herdr agent read <name> --source visible
 Read answers as in [../roles.md](../roles.md#reading-answers), with these herdr specifics:
 
 - **Claude scout:** `herdr agent read <name> --source recent-unwrapped` returns the complete text, hard-wrapped. Add `--lines N` for a reply longer than the default 80 rows.
-- **Grok:** `herdr agent get <name>` shows the session ID under `agent_session.value`, the same ID `agent-role` prints.
 - **Pi:** herdr reports `done` even when Pi failed, so check `stopReason` in the `.jsonl`.
 
 ## Close

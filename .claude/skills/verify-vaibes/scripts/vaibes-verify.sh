@@ -116,7 +116,7 @@ TRUST
   # Optional tools: each journey's preconditions say which it needs.
   if [[ "${HERDR_ENV:-}" == 1 ]] && herdr status server >/dev/null 2>&1; then echo "info herdr: inside herdr, server running"; else echo "info herdr: not available here"; fi
   if in_rex; then echo "info rex: inside rex, server reachable"; else echo "info rex: not available here"; fi
-  for s in agent-role grok pi; do
+  for s in agent-role agy pi; do
     if command -v "$s" >/dev/null; then echo "info $s: $(command -v "$s")"; else echo "info $s: not on PATH"; fi
   done
   (( ok )) && echo "doctor: healthy" || { echo "doctor: NOT healthy"; exit 1; }

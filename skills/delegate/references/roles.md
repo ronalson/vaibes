@@ -2,7 +2,7 @@
 
 Read this before starting the first agent of a run. It says what each role does, the command that starts it, and how to read its answer. Where each agent runs, and the exact commands to start, wait on, and read it, are on the chosen runtime's page; see [runtimes/contract.md](runtimes/contract.md).
 
-This page names no default model or tool. Those, and each role's read-only flags, live only in the agent files (`claude-agents/*.md`, installed to `~/.claude/agents/`) and in `bin/agent-role` (installed to `~/.local/bin/agent-role`). When this page and those files disagree, those files win.
+This page names no default model. Models and each role's read-only flags live only in the agent files (`claude-agents/*.md`, installed to `~/.claude/agents/`; the `agy` ones, built by `install.py` into `~/.gemini/config/agents/`) and in `bin/agent-role` (installed to `~/.local/bin/agent-role`). When this page and those files disagree, those files win.
 
 ## Preflight
 
@@ -10,8 +10,11 @@ Check each binary on its own line: with several names, `command -v` exits 1 in z
 
 ```bash
 ls ~/.claude/agents/worker.md ~/.claude/agents/scout.md
-command -v agent-role                  # only for a Grok or Pi role, or the reviewer
-command -v grok                        # only for a Grok role
+command -v agent-role                  # only for an agy or Pi role, or the reviewer
+command -v agy                         # only for an agy role, or the reviewer when you are Claude
+ls ~/.gemini/config/agents/vaibes-reviewer.md   # only for the reviewer when you are Claude
+ls ~/.gemini/config/agents/vaibes-scout.md      # only for an agy scout
+ls ~/.claude/agents/reviewer.md        # only for the reviewer when you are Antigravity
 command -v pi                          # only for a Pi role
 ```
 
@@ -22,10 +25,12 @@ command -v pi                          # only for a Pi role
 | `worker` | Implements one phase in its own worktree. Claude only. | The [worker command](#worker-command) |
 | `scout` (Claude, default) | Read-only sweeper questions. | `agent-role scout`, which runs `claude --agent scout --effort medium --strict-mcp-config`. A runtime that starts Claude itself uses those args. |
 | `scout` (Pi, only where `pi` is installed) | The same, from another model family. | `agent-role scout --via pi --session-dir <run folder>/scout-<name>` |
-| `scout` (Grok, untested as scout) | The same, from another model family. | `agent-role scout --via grok` |
-| `reviewer` | Read-only review for the `review` skill. | `agent-role reviewer`, or `agent-role reviewer --via pi --session-dir <run folder>/reviewer` when the user asks for Pi |
+| `scout` (`agy`) | Reads the files a packet names, from another model family. It can't list folders or search, so it suits questions about known paths. Headless only. | `agent-role scout --via agy -p "<prompt>"` |
+| `reviewer` | Read-only review for the `review` skill, from another model family than the main agent: `agy` when you are Claude, Claude when you are Antigravity. | `agent-role reviewer --via <tool>`, where `<tool>` is what `agent-role reviewer --which` prints when run in your own shell. Always pass it: a pane that Rex or herdr starts has no caller above it, so `agent-role` there can't tell your model family. The Claude reviewer runs `claude --agent reviewer --effort high --strict-mcp-config --permission-mode plan`; the `agy` reviewer runs headless only. Use `agent-role reviewer --via pi --session-dir <run folder>/reviewer` when the user asks for Pi |
 
 Name agents `worker-<phase-short-name>`, `scout-<topic>`, and `reviewer`, shortened to fit `[a-z][a-z0-9_-]{0,31}`, and unique among the run's live agents. The name goes in `agents.txt`.
+
+`agy` roles have only `read_file`: no shell, folder listing, or search. `agy` could run an allow-list of read commands, but in print mode any other command it tries ends the turn with no reply, so a stray `find` would lose the whole answer. Give an `agy` role every path it needs in its packet, and leave caller searches to a Claude or Pi scout.
 
 ## Worker command
 
@@ -59,7 +64,10 @@ The Claude scout stays on its agent file's model at medium effort. Use it as a h
     <run folder>/scout-<name>/*.jsonl
   ```
 
-- **Grok:** `grok export <session-id> <file>`; the output file must not exist yet. `agent-role` prints `agent-role: grok session <id>` to stderr (it sets the ID with `--session-id`). Screen text is unreliable for Grok and Pi.
+- **`agy`:** its reply in the log of a one-shot run (`agent-role <role> ... -p "<prompt>" > <log> 2>&1`), so `agy` roles always run [headless](runtimes/headless.md), whatever the runtime. An interactive `agy` conversation can't be read back reliably: there is no export command, and its store is a binary database.
+- **Claude reviewer:** its final reply, read like the Claude scout's.
+
+Screen text is unreliable for `agy` and Pi.
 
 ## Advisor
 

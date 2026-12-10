@@ -26,7 +26,7 @@ Stop and point to the right skill when:
 Stop and report if any required check fails.
 
 1. Choose the runtime as in [Choosing a runtime](references/runtimes/contract.md#choosing-a-runtime), and read its page, including any setup it requires. If that setup is missing, report it and stop.
-2. The `worker` and `scout` agent files exist. `agent-role` plus `grok` or `pi` are needed only for a Grok or Pi scout, and Pi is not installed on every machine; report the ones missing and stop only if the run needs them. Commands are in [references/roles.md](references/roles.md#preflight).
+2. The `worker` and `scout` agent files exist. `agent-role` plus `agy` or `pi` are needed only for an `agy` or Pi scout, and Pi is not installed on every machine; report the ones missing and stop only if the run needs them. Commands are in [references/roles.md](references/roles.md#preflight).
 3. Create the run folder `<repo>/context/runs/<date>-<topic>/` with an empty `worktrees.txt` and `agents.txt`.
 4. Run the runtime's Prepare operation, when its page has one.
 5. Run the [stale-worktree check](references/worktrees.md#stale-worktree-check) and ask the user what to do with worktrees older than 7 days before going on.
