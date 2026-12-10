@@ -76,12 +76,13 @@ class InstallTest(unittest.TestCase):
         }
 
     def test_fresh_install_creates_all_targets(self):
-        self.assertExit(self.install("claude", "grok"), 0)
+        self.assertExit(self.install("claude", "agy"), 0)
 
         copies = {
             ".local/bin/agent-role": "bin/agent-role",
             ".config/agent-roles/scout.md": "roles/scout.md",
             ".config/agent-roles/reviewer.md": "roles/reviewer.md",
+            ".claude/agents/reviewer.md": "claude-agents/reviewer.md",
             ".claude/agents/scout.md": "claude-agents/scout.md",
             ".claude/agents/worker.md": "claude-agents/worker.md",
         }
@@ -89,7 +90,14 @@ class InstallTest(unittest.TestCase):
             self.assertEqual((self.home / target).read_bytes(), (self.src / source).read_bytes(), target)
         self.assertTrue(os.access(self.home / ".local/bin/agent-role", os.X_OK))
 
-        for target in (".claude/CLAUDE.md", ".grok/AGENTS.md"):
+        for role in ("scout", "reviewer"):
+            text = (self.home / f".gemini/config/agents/vaibes-{role}.md").read_text()
+            header, body = text.split("---\n\n", 1)
+            self.assertIn(f"name: vaibes-{role}\n", header)
+            self.assertIn("tools: [read_file]\n", header)
+            self.assertEqual(body, self.source(f"roles/{role}.md"))
+
+        for target in (".claude/CLAUDE.md", ".gemini/GEMINI.md"):
             text = (self.home / target).read_text()
             self.assertTrue(text.startswith(BEGIN_PREFIX), target)
             self.assertTrue(text.endswith(END_LINE + "\n"), target)
@@ -98,8 +106,28 @@ class InstallTest(unittest.TestCase):
         self.assertFalse((self.home / ".pi").exists())
         self.assertTrue((self.home / STATE).is_file())
 
-        self.assertExit(self.install("claude", "grok"), 0)
-        self.assertExit(self.install("--check", "claude", "grok"), 0)
+        self.assertExit(self.install("claude", "agy"), 0)
+        self.assertExit(self.install("--check", "claude", "agy"), 0)
+
+    def test_grok_is_unknown_and_its_old_state_is_ignored(self):
+        # A machine installed before Grok was dropped still has its entry in the
+        # state file and its startup file on disk.
+        grok_md = self.home / ".grok/AGENTS.md"
+        grok_md.parent.mkdir()
+        grok_md.write_text("old rules\n")
+        state = self.home / STATE
+        state.parent.mkdir(parents=True)
+        state.write_text('{"hashes": {".grok/AGENTS.md": "0000"}}\n')
+        before = self.snapshot()
+
+        self.assertExit(self.install("claude", "grok"), 2)
+        self.assertEqual(self.snapshot(), before)
+
+        self.assertExit(self.install("claude", "pi", "agy"), 0)
+        result = self.install("--check", "claude", "pi", "agy")
+        self.assertExit(result, 0)
+        self.assertNotIn("grok", result.stdout)
+        self.assertEqual(grok_md.read_text(), "old rules\n")
 
     def test_keeps_machine_text_outside_block(self):
         claude_md = self.home / ".claude/CLAUDE.md"

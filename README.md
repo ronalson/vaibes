@@ -14,31 +14,32 @@ npx skills@latest add ronalson/vaibes
 
 ## Agent setup
 
-`install.py` puts the global agent rules, the read-only role rules, the Claude agent files, and the `agent-role` launcher into your home directory. It needs Python 3.9 or later and nothing outside the standard library. It reads nothing from the network or the environment except the home directory.
+`install.py` puts the global agent rules, the read-only role rules, the Claude and `agy` agent files, and the `agent-role` launcher into your home directory. It needs Python 3.9 or later and nothing outside the standard library. It reads nothing from the network or the environment except the home directory.
 
 | Folder | Holds |
 | --- | --- |
 | `rules/` | `global.md`, the shared rules, and `delegation.md`, the delegation section. |
-| `roles/` | Tool-neutral rules for the read-only `scout` and `reviewer` roles, used by Grok and Pi. |
-| `claude-agents/` | The Claude `scout` and `worker` agent files. |
-| `bin/` | `agent-role`, which starts a read-only role in Claude, Grok, or Pi. |
+| `roles/` | Tool-neutral rules for the read-only `scout` and `reviewer` roles, used by Pi and built into the `agy` agent files. |
+| `claude-agents/` | The Claude `reviewer`, `scout` and `worker` agent files. |
+| `bin/` | `agent-role`, which starts a read-only role in Claude, `agy` (Antigravity), or Pi. The reviewer is always from another model family than the caller. |
 
 | Source | Target | When |
 | --- | --- | --- |
 | `bin/agent-role` | `~/.local/bin/agent-role` (mode 0755) | any agent |
 | `roles/scout.md`, `roles/reviewer.md` | `~/.config/agent-roles/` | any agent |
-| `claude-agents/scout.md`, `claude-agents/worker.md` | `~/.claude/agents/` | `claude` |
+| `claude-agents/reviewer.md`, `scout.md`, `worker.md` | `~/.claude/agents/` | `claude` |
+| `roles/<role>.md` with a read-only header | `~/.gemini/config/agents/vaibes-scout.md`, `vaibes-reviewer.md` | `agy` |
 | `rules/global.md` + `rules/delegation.md` | managed block in `~/.claude/CLAUDE.md` | `claude` |
 | `rules/global.md` + `rules/delegation.md` | managed block in `~/.codex/AGENTS.md` | `codex` |
-| `rules/global.md` + `rules/delegation.md` | managed block in `~/.grok/AGENTS.md` | `grok` |
+| `rules/global.md` + `rules/delegation.md` | managed block in `~/.gemini/GEMINI.md` | `agy` |
 | `rules/global.md` only | managed block in `~/.pi/agent/AGENTS.md` | `pi` |
 
 ### Usage
 
-Name the agents the machine uses. The default, on the personal laptop with Claude Code, Grok, and Pi:
+Name the agents the machine uses. The default, on the personal laptop with Claude Code, Antigravity (`agy`), and Pi:
 
 ```bash
-python3 install.py claude grok pi
+python3 install.py claude pi agy
 ```
 
 On a machine that only runs Claude Code:
@@ -47,10 +48,10 @@ On a machine that only runs Claude Code:
 python3 install.py claude
 ```
 
-On a server with Claude Code and Grok:
+On a server with Claude Code and Pi:
 
 ```bash
-python3 install.py claude grok
+python3 install.py claude pi
 ```
 
 Add `codex` to write the rules into `~/.codex/AGENTS.md` on a machine that uses Codex.
@@ -69,7 +70,7 @@ Run it again after pulling to apply new rules. `~/.local/bin` must be on your `P
 | `bad markers` | The startup file has a broken rules block. |
 
 ```bash
-python3 install.py --check claude grok pi
+python3 install.py --check claude pi agy
 ```
 
 ### Managed block
@@ -104,17 +105,17 @@ The installer checks every target before it writes anything. If any target is re
 
 The installer never deletes files, including when you drop an agent from the list. To remove the setup by hand:
 
-1. Delete the copied files: `~/.local/bin/agent-role`, `~/.config/agent-roles/scout.md`, `~/.config/agent-roles/reviewer.md`, `~/.claude/agents/scout.md`, and `~/.claude/agents/worker.md`.
+1. Delete the copied files: `~/.local/bin/agent-role`, `~/.config/agent-roles/scout.md`, `~/.config/agent-roles/reviewer.md`, `~/.claude/agents/reviewer.md`, `~/.claude/agents/scout.md`, `~/.claude/agents/worker.md`, `~/.gemini/config/agents/vaibes-scout.md`, and `~/.gemini/config/agents/vaibes-reviewer.md`.
 2. In each startup file from the targets table, delete the lines from `<!-- BEGIN vaibes rules` through `<!-- END vaibes rules -->`, and the blank line the installer added before them. Delete the file if nothing else is left.
 3. If you removed everything, delete `~/.config/vaibes/install-state.json`. When you remove only some targets, keep it: entries for removed targets do no harm, and the remaining targets need theirs to accept updates.
 
 ### Extending the setup
 
-Each kind of change touches a fixed set of files. Default models and tool flags live only in `bin/agent-role` and `claude-agents/*.md`; the rules and skills point to them instead of repeating them.
+Each kind of change touches a fixed set of files. Default models and tool flags live only in `bin/agent-role`, `claude-agents/*.md`, and the `agy` header in `install.py`; the rules and skills point to them instead of repeating them.
 
 - **New harness** (an agent tool that should get the rules): first confirm it reads global rules from a file, not only from app settings. Add its startup file to `RULES_TARGETS` in `install.py`, choose whether it gets `rules/delegation.md`, and add it to `AGENTS`, the targets table above, and a test in `tests/test_install.py`.
 - **New model or tool for a role**: add a `--via` case to `bin/agent-role` with that tool's read-only flags and default model. Keep `roles/<role>.md` tool-neutral.
-- **New role**: add `roles/<role>.md` and a case in `bin/agent-role`. If Claude should run it natively, add `claude-agents/<role>.md` and its target in `install.py`.
+- **New role**: add `roles/<role>.md` and a case in `bin/agent-role`. If Claude should run it natively, add `claude-agents/<role>.md` and its target in `install.py`; for `agy`, add it to `AGY_ROLES` in `install.py`.
 - **New runtime** (another way to run the role agents, such as a different terminal multiplexer or app): add a page under `skills/delegate/references/runtimes/` as [`contract.md`](./skills/delegate/references/runtimes/contract.md) describes. Nothing else lists the runtimes.
 - **Advisor**: an advisor such as `--advisor opus` or `--advisor fable` is chosen per worker session by the `delegate` skill. Do not set it in an agent file or as a saved default: subagents inherit it.
 

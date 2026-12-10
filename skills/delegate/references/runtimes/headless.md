@@ -2,7 +2,7 @@
 
 Every role runs as a one-shot print-mode process in the background, with its output in a log file in the run folder. Worktrees are plain `git worktree`s. It needs only the agent CLIs, so it runs anywhere, including the roles another runtime cannot run. The operations are defined in [contract.md](contract.md).
 
-Tested end to end with one `delegate` run of a single phase and one `review` run with the Grok reviewer. Runs with several waves, a resent packet after a failed gate, and the 10-minute idle limit are not yet tested.
+Tested end to end with one `delegate` run of a single phase and one `review` run with a reviewer from a tool vaibes no longer uses. The `agy` and Claude reviewers are tested through `agent-role` only. Runs with several waves, a resent packet after a failed gate, and the 10-minute idle limit are not yet tested.
 
 ## Detect
 
@@ -22,7 +22,7 @@ Generate a session ID with `python3 -c 'import uuid; print(uuid.uuid4())'`, then
 
 - **worker**, from its worktree: the [worker command](../roles.md#worker-command) plus `-p --permission-prompts none --session-id <uuid> --output-format stream-json --verbose "<prompt>" < /dev/null > <run folder>/worker-<name>.log 2>&1`.
 - **Claude scout**: `agent-role scout -p "<prompt>" > <run folder>/scout-<name>.log 2>&1`.
-- **Grok or Pi scout, and the reviewer**: `agent-role <role> [--via <kind>] ... -p "<prompt>" > <run folder>/<role>-<name>.log 2>&1`, from the directory the role reads. Grok's session ID is in the log's `agent-role: grok session <id>` line.
+- **`agy` or Pi scout, and the reviewer**: `agent-role <role> [--via <kind>] ... -p "<prompt>" > <run folder>/<role>-<name>.log 2>&1`, from the directory the role reads.
 
 `--permission-prompts none` denies anything that would prompt instead of waiting, so no agent waits for the user. Record each agent in `agents.txt` with runtime `headless`, `<pid>:<session id>` as the handle, and the log path.
 
@@ -44,7 +44,8 @@ Wait for the process to exit. A finished process returns at once.
 
 - **worker:** the result file, judged by its `**Status:**` line. Also read the last `result` event in the log: a non-empty `permission_denials` means the worker was blocked, whatever the exit code and even when the result file says `done`. Report it as a stop.
 - **Claude scout:** the `result` field of the last `result` event in the log.
-- **Grok and Pi:** as in [../roles.md](../roles.md#reading-answers).
+- **`agy` and the Claude reviewer:** the log, which holds the reply. A `jetski: no output produced` line in an `agy` log means a denied tool cut the turn short: treat it as a failure, even with exit 0.
+- **Pi:** as in [../roles.md](../roles.md#reading-answers).
 
 ## Close
 

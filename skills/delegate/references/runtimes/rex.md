@@ -2,7 +2,7 @@
 
 Every role runs as its own CLI in a Rex pane the user can watch: each worker in its own tab, scouts and the reviewer in splits of the `agents` tab. You stay in your own pane, `$REX_BLOCK`. The operations are defined in [contract.md](contract.md).
 
-Checked against Rex 0.1.0-preview.14 (API revision 12). Tested end to end with one `delegate` run of a single phase, whose worker started in its own tab, and one `review` run with the Grok reviewer in a split of the `agents` tab. The Claude, Grok, and Pi scout starts are tested only as far as the ready check, and runs with several waves or a resent packet are not tested. Check exact syntax with `rex <command> --help` and `rex api describe <method>`. Every command here passes `-s "$REX_SESSION"` and works only in the local Rex session the run was started from.
+Checked against Rex 0.1.0-preview.14 (API revision 12). Tested end to end with one `delegate` run of a single phase, whose worker started in its own tab, and one `review` run whose reviewer, from a tool vaibes no longer uses, ran in a split of the `agents` tab. `agy` roles run [headless](headless.md) under Rex, as [Read](#read) explains. The Claude and Pi scout starts are tested only as far as the ready check, the Claude reviewer start is not tested, and runs with several waves or a resent packet are not tested. Check exact syntax with `rex <command> --help` and `rex api describe <method>`. Every command here passes `-s "$REX_SESSION"` and works only in the local Rex session the run was started from.
 
 Rex tells you what each agent is doing through `program_status`, which reads the status the program reports with the Program Status Protocol (OSC 7501). This page reads it in one way everywhere, with `<app>` set to the agent's app from the [table in Wait](#wait):
 
@@ -67,7 +67,7 @@ Keep `.block_ids[0]` as the handle in `agents.txt`, and write `.window_id` as th
 
 ### Scouts and the reviewer
 
-Each gets a split of the `agents` tab, running its [role command](../roles.md#roles) from the directory it reads. Split wide panes right and tall panes below; the anchor is the pane from [Prepare](#prepare) or the last split.
+Each gets a split of the `agents` tab, running its [role command](../roles.md#roles) from the directory it reads. `agy` roles are the exception: start them [headless](headless.md#start) from your own pane, with `headless` as the runtime in `agents.txt`. Split wide panes right and tall panes below; the anchor is the pane from [Prepare](#prepare) or the last split.
 
 ```bash
 rex split -s "$REX_SESSION" -b <anchor> --split=right -c <dir> --focus=false --json -- agent-role <role> ...
@@ -96,7 +96,15 @@ done; echo "$s"
 
 ## Send
 
-Read the state first. Send only when it is `idle` or `done`, and never to your own pane, `$REX_BLOCK`. Before the first prompt to an agent, also read the screen, as [the ready check](#wait-until-the-agent-is-ready) says, and send nothing if it shows a trust or approval screen. A tool can report `idle` there; for example, herdr sees Grok as `idle` on its trust prompt, and no run here has seen Grok's trust screen under Rex.
+Read the state first. Send only when it is `idle` or `done`, and never to your own pane, `$REX_BLOCK`. Before the first prompt to an agent, also read the screen, as [the ready check](#wait-until-the-agent-is-ready) says, and send nothing if it shows a trust or approval screen; a tool can report `idle` there.
+
+The state alone does not prove the agent is still running. After a program exits to a shell, the pane keeps its last record: `agy` left `idle` behind with the zsh prompt in the foreground, so a Send gated only on the state typed the prompt into the shell. Before every Send, check that the foreground program is the agent, with the `argv0` from the [table in Wait](#wait):
+
+```bash
+rex block call -s "$REX_SESSION" -b <block> process | jq -r '.foreground.argv0'
+```
+
+Anything else, such as `-zsh`, means the agent has exited: read the screen, report, and send nothing.
 
 ```bash
 rex send -s "$REX_SESSION" -b <block> 'Read the packet at <path> and do what it says.'
@@ -109,12 +117,14 @@ For a worker, the prompt is `Read the packet at <path> and do what it says. If y
 
 What each tool reports, from one interactive run of each in a Rex pane:
 
-| Tool | `<app>` | Ready | During a turn | Turn finished | Trust screen |
-| --- | --- | --- | --- | --- | --- |
-| Claude Code 2.1.339 | `claude-code` | `idle` | `working` | `done` | `blocked`, kind `permission` |
-| Grok 1.0.92 | `grok` | `idle` | `working` | `done` | not seen |
-| Pi 1.8.0 | `pi` | `idle` | `working` | `done` | `blocked`, kind `permission` |
-| Codex 0.167.2 | none | no record | not run | not run | no record |
+| Tool | `<app>` | Foreground `argv0` | Ready | During a turn | Turn finished | Trust screen |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code 2.1.339 | `claude-code` | `claude` | `idle` | `working` | `done` | `blocked`, kind `permission` |
+| `agy` 1.5.28 | `antigravity` | `agy` | `idle` | `working` | `done` | `blocked`, kind `permission` |
+| Pi 1.8.0 | `pi` | `pi` | `idle` | `working` | `done` | `blocked`, kind `permission` |
+| Codex 0.167.2 | none | not checked | no record | not run | not run | no record |
+
+`agy` also sets the record's `msg` to its task title. It reports after it exits, too: see [Send](#send). The `argv0` column was read with `agy` 1.5.28, Claude Code 2.1.341, and Pi as installed on 2026-12-10.
 
 `done` stays until the next turn starts. `working` and `blocked` records go away when the program exits, so `none` after a turn has started means the agent's process ended. No role runs Codex; a role that ever does runs [headless](headless.md) under Rex, since Codex reports nothing to wait on.
 
@@ -153,14 +163,8 @@ rex capture -s "$REX_SESSION" -b <block> --trim --unwrap | tail -n 60
 Read answers as in [../roles.md](../roles.md#reading-answers), with these Rex specifics:
 
 - **Claude scout:** its reply is on screen; `rex capture -s "$REX_SESSION" -b <block> --trim --unwrap` includes the scrollback for a long one.
-- **Grok:** it draws on the alternate screen, so the `agent-role: grok session <id>` line is not in the capture. Read the ID from the arguments of the pane's process:
-
-  ```bash
-  pid=$(rex block call -s "$REX_SESSION" -b <block> process | jq -r .child.pid)
-  ps -ww -o args= -p "$pid" | sed -n 's/.*--session-id \([0-9a-f-]*\).*/\1/p'
-  ```
-
-  Read it while Grok runs, before Close.
+- **Claude reviewer:** like the Claude scout.
+- **`agy`:** never in a pane. An interactive `agy` conversation can't be read back reliably, so its roles run headless and their answer is the log.
 - **Pi:** Pi reports `done` on a failed turn too, so check `stopReason` in the `.jsonl`.
 
 ## Close

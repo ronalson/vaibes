@@ -1,30 +1,44 @@
 #!/usr/bin/env bash
-# Start a read-only role (scout or reviewer). The Claude scout uses its agent
-# file (~/.claude/agents/scout.md); Grok and Pi get the role's tool-neutral
-# rules from ~/.config/agent-roles/<role>.md.
+# Start a read-only role (scout or reviewer). Claude runs its agent file
+# (~/.claude/agents/<role>.md), agy its agent file
+# (~/.gemini/config/agents/vaibes-<role>.md), and Pi gets the role's
+# tool-neutral rules from ~/.config/agent-roles/<role>.md.
 #
 # Usage:
-#   agent-role scout|reviewer [--via claude|grok|pi] [--model <id>] [--session-dir <dir>] [-p <prompt>]
+#   agent-role scout|reviewer [--via claude|agy|pi] [--model <id>] [--session-dir <dir>] [-p <prompt>]
 #
-#   --via          claude (default for scout, scout only), grok (default for reviewer) or pi
+#   --via          scout: claude (default), agy or pi. reviewer: agy or claude, whichever
+#                  is not the caller's family (agy by default), or pi
 #   --model        override the role's default model for that tool
 #   --session-dir  Pi only: where Pi writes the session .jsonl
 #   -p             run one turn and exit instead of starting the TUI
 #
-# Each tool gets only read tools, with MCP and subagents off. Grok's session ID
-# is printed to stderr so the run can be read back with `grok export <id> <file>`.
-# Set AGENT_ROLES_DIR to read rules from somewhere else (e.g. a vaibes worktree).
+# Each tool gets only read tools, with MCP and subagents off. Run agy roles
+# with -p: an interactive agy conversation can't be read back reliably.
+# Set AGENT_ROLES_DIR to read Pi's rules from somewhere else (e.g. a vaibes
+# worktree); the Claude and agy agent files hold their own rules.
 
 set -euo pipefail
 
-usage() { sed -n '6,12s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '7,14s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 die() { echo "agent-role: $*" >&2; exit 1; }
+
+# The reviewer comes from a different model family than the agent calling it.
+# agy sets ANTIGRAVITY_AGENT and Claude Code sets CLAUDECODE in the shells they
+# start. A shell agy starts from Claude Code has both, and agy is the caller.
+if [[ -n "${ANTIGRAVITY_AGENT:-}" ]]; then
+    caller=agy
+elif [[ -n "${CLAUDECODE:-}" ]]; then
+    caller=claude
+else
+    caller=""
+fi
 
 [[ $# -ge 1 ]] || usage
 role="$1"; shift
 case "$role" in
     scout) via=claude ;;
-    reviewer) via=grok ;;
+    reviewer) if [[ "$caller" == agy ]]; then via=claude; else via=agy; fi ;;
     -h|--help) usage ;;
     *) die "unknown role '$role' (expected scout or reviewer)" ;;
 esac
@@ -32,7 +46,7 @@ esac
 model="" session_dir="" prompt="" one_shot=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --via) via="${2:?--via needs claude, grok or pi}"; shift 2 ;;
+        --via) via="${2:?--via needs claude, agy or pi}"; shift 2 ;;
         --model) model="${2:?--model needs an id}"; shift 2 ;;
         --session-dir) session_dir="${2:?--session-dir needs a path}"; shift 2 ;;
         -p) prompt="${2:?-p needs a prompt}"; one_shot=true; shift 2 ;;
@@ -41,39 +55,44 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-rules="${AGENT_ROLES_DIR:-$HOME/.config/agent-roles}/$role.md"
-need_rules() { [[ -f "$rules" ]] || die "rules file not found: $rules"; }
+if [[ "$role" == reviewer && "$via" == "$caller" ]]; then
+    die "--via $via is the caller's own model family; the reviewer must come from another one"
+fi
+[[ -z "$session_dir" || "$via" == pi ]] || die "--session-dir is Pi only"
 
 case "$via" in
     claude)
-        # Claude is the main thread's model family, so it only runs the scout.
-        [[ "$role" == scout ]] || die "--via claude is scout only; use a reviewer from another model family"
-        [[ -z "$session_dir" ]] || die "--session-dir is Pi only"
         # effort in the agent file isn't applied under --agent, and MCP tools
-        # leak in without --strict-mcp-config. The agent file sets Haiku.
-        cmd=(claude --agent scout --effort medium --strict-mcp-config)
+        # leak in without --strict-mcp-config. The agent file sets the model
+        # and the read tools; the reviewer also runs in plan mode.
+        case "$role" in
+            reviewer) cmd=(claude --agent reviewer --effort high --strict-mcp-config --permission-mode plan) ;;
+            scout) cmd=(claude --agent scout --effort medium --strict-mcp-config) ;;
+        esac
         [[ -z "$model" ]] || cmd+=(--model "$model")
         ;;
-    grok)
-        need_rules
-        [[ -z "$session_dir" ]] || die "--session-dir is Pi only; read Grok back with grok export"
+    agy)
+        # The agent file limits the tools to read_file, which also leaves out
+        # commands, web search and subagents. A repo's own .agents/agents/ can
+        # override an agent of the same name, so the deny rules also block
+        # writes, commands, MCP and URLs, subagents included. Bare rule names
+        # such as "write_file" are ignored; the "(*)" target is required.
+        # Deny rules hold in every --mode. No --mode plan: it prefixes each
+        # prompt with /plan, and the reviewer then reports the plan file it
+        # can't write. The model ID carries the effort level.
+        agent="vaibes-$role"
+        [[ -f "$HOME/.gemini/config/agents/$agent.md" ]] ||
+            die "agy agent file not found: ~/.gemini/config/agents/$agent.md (run install.py agy)"
         case "$role" in
-            reviewer) model="${model:-grok-4.7}" effort=high ;;
-            scout) model="${model:-grok-4.7}" effort=medium ;;
+            reviewer) model="${model:-gemini-4-neon-high}" ;;
+            scout) model="${model:-gemini-4-hydrogen-medium}" ;;
         esac
-        session_id="$(uuidgen | tr '[:upper:]' '[:lower:]')"
-        echo "agent-role: grok session $session_id" >&2
-        # search_tool/use_tool would let Grok discover and call MCP tools
-        # (including GitHub writes), so they go even though --tools is set.
-        # Rules are passed as contents: given a path, Grok spends a tool call
-        # reading it.
-        cmd=(grok --model "$model" --reasoning-effort "$effort" --permission-mode plan
-            --tools read_file,list_dir,grep --disallowed-tools search_tool,use_tool
-            --no-subagents --disable-web-search --session-id "$session_id"
-            --rules "$(cat "$rules")")
+        deny='{"permissions":{"deny":["command(*)","write_file(*)","mcp(*)","read_url(*)","execute_url(*)"]}}'
+        cmd=(agy --agent "$agent" --model "$model" --settings "$deny")
         ;;
     pi)
-        need_rules
+        rules="${AGENT_ROLES_DIR:-$HOME/.config/agent-roles}/$role.md"
+        [[ -f "$rules" ]] || die "rules file not found: $rules"
         case "$role" in
             reviewer) model="${model:-openrouter/z-ai/glm-5.3}" ;;
             scout) model="${model:-openrouter/z-ai/glm-5.3-flash}" ;;
@@ -85,11 +104,12 @@ case "$via" in
             --model "$model" --name "$role" --append-system-prompt "$rules")
         [[ -z "$session_dir" ]] || cmd+=(--session-dir "$session_dir")
         ;;
-    *) die "unknown --via '$via' (expected claude, grok or pi)" ;;
+    *) die "unknown --via '$via' (expected claude, agy or pi)" ;;
 esac
 
 if $one_shot; then
-    # pi -p waits on an open stdin, so one-shot runs close it.
+    # pi -p waits on an open stdin, so one-shot runs close it. agy -p takes
+    # the prompt as its value, so -p comes last.
     exec "${cmd[@]}" -p "$prompt" < /dev/null
 fi
 exec "${cmd[@]}"
