@@ -43,13 +43,16 @@ class AgentRoleTest(unittest.TestCase):
             path.unlink(missing_ok=True)
         # "; true" keeps bash from replacing itself with the last command, so
         # each renamed shell stays a parent of the next.
-        cmd = f'{shlex.quote(str(AGENT_ROLE))} {shlex.join(args)} > {out} 2>&1; echo $? > {code}.tmp; mv {code}.tmp {code}'
+        q_out, q_code, q_tmp = (shlex.quote(str(p)) for p in (out, code, f"{code}.tmp"))
+        cmd = f'{shlex.quote(str(AGENT_ROLE))} {shlex.join(args)} > {q_out} 2>&1; echo $? > {q_tmp}; mv {q_tmp} {q_code}'
         for name in reversed(callers):
             cmd = f"(exec -a {name} /bin/bash -c {shlex.quote(cmd + '; true')}); true"
         env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "ANTIGRAVITY_AGENT")}
         env.update(caller_env or {}, HOME=str(self.home), PATH=f"{self.bin}:{env['PATH']}")
         # The outer shell exits at once, so the chain is reparented to launchd
-        # and the test runner's own ancestors are out of reach.
+        # and the test runner's own ancestors are out of reach. The chain waits
+        # for that exit first ($$ in a subshell is still the outer shell's PID).
+        cmd = f"while kill -0 $$ 2>/dev/null; do sleep 0.01; done; {cmd}"
         subprocess.run(["/bin/bash", "-c", f"({cmd}) </dev/null >/dev/null 2>&1 &"], env=env, check=True)
         deadline = time.monotonic() + 10
         while not code.exists():

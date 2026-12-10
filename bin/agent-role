@@ -75,6 +75,7 @@ fi
 [[ -z "$session_dir" || "$via" == pi ]] || die "--session-dir is Pi only"
 if $which; then
     [[ "$role" == reviewer ]] || die "--which is reviewer only"
+    case "$via" in claude|agy|pi) ;; *) die "unknown --via '$via' (expected claude, agy or pi)" ;; esac
     echo "$via"
     exit 0
 fi
