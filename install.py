@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""Install the vaibes agent setup into the home directory.
+"""Install the vaibes rules into each agent's startup file.
 
 Usage: python3 install.py [--check] AGENT...
 
-Copies the role rules, the Claude agent files, and agent-role, builds the agy
-agent files from the role rules, and writes the
-global rules into a managed block in each agent's startup file. Every
-target is checked before anything is written; if one is refused, nothing is
-written.
-Uses only the standard library and reads nothing from the environment except
-the home directory.
+Writes the global rules into a managed block in each named agent's startup
+file. Every target is checked before anything is written; if one is refused,
+nothing is written. Uses only the standard library and reads nothing from the
+environment except the home directory.
 """
 
 from __future__ import annotations
@@ -43,12 +40,6 @@ RULES_TARGETS = {
     "pi": (".pi/agent/AGENTS.md", False),
 }
 
-# Read-only agy agents that agent-role starts, with their descriptions.
-AGY_ROLES = {
-    "reviewer": "Read-only code reviewer started by agent-role. Reads files only.",
-    "scout": "Read-only scout started by agent-role. Reads files only.",
-}
-
 REFUSED = ("symlink", "changed locally", "bad markers")
 
 
@@ -59,9 +50,7 @@ class BadMarkers(Exception):
 @dataclass
 class Target:
     rel: str  # path relative to the home directory
-    content: str  # the whole file, or the block contents
-    block: bool = False
-    mode: Optional[int] = None
+    content: str  # the block contents
 
     @property
     def label(self) -> str:
@@ -81,47 +70,14 @@ def read_source(rel: str) -> str:
 
 
 def build_targets(agents: List[str]) -> List[Target]:
-    targets = [
-        Target(".local/bin/agent-role", read_source("bin/agent-role"), mode=0o755),
-        Target(".config/agent-roles/scout.md", read_source("roles/scout.md")),
-        Target(".config/agent-roles/reviewer.md", read_source("roles/reviewer.md")),
-    ]
-    if "claude" in agents:
-        targets += [
-            Target(".claude/agents/reviewer.md", read_source("claude-agents/reviewer.md")),
-            Target(".claude/agents/scout.md", read_source("claude-agents/scout.md")),
-            Target(".claude/agents/worker.md", read_source("claude-agents/worker.md")),
-        ]
-    if "agy" in agents:
-        targets += [Target(f".gemini/config/agents/vaibes-{role}.md", agy_agent(role)) for role in AGY_ROLES]
     shared = ensure_newline(read_source("rules/global.md"))
     delegation = ensure_newline(read_source("rules/delegation.md"))
+    targets = []
     for agent in AGENTS:
         if agent in agents:
             rel, with_delegation = RULES_TARGETS[agent]
-            rules = shared + "\n" + delegation if with_delegation else shared
-            targets.append(Target(rel, rules, block=True))
+            targets.append(Target(rel, shared + "\n" + delegation if with_delegation else shared))
     return targets
-
-
-def agy_agent(role: str) -> str:
-    """Build an agy agent file whose system prompt is the role's rules.
-
-    agy has no flag for extra rules, so they go in the agent file. Its only tool
-    is read_file, which leaves out commands, web search and subagents. An
-    allow-list of read commands is not used: in print mode, any other command
-    the agent tries ends its turn with no reply.
-    """
-    header = (
-        "---\n"
-        f"name: vaibes-{role}\n"
-        f"description: {AGY_ROLES[role]}\n"
-        "tools: [read_file]\n"
-        "subagent: false\n"
-        "mainAgent: true\n"
-        "---\n\n"
-    )
-    return header + ensure_newline(read_source(f"roles/{role}.md"))
 
 
 def ensure_newline(text: str) -> str:
@@ -192,44 +148,33 @@ def symlink_in_path(home: Path, path: Path) -> bool:
 def classify(home: Path, target: Target, recorded: Optional[str]) -> Plan:
     path = home / target.rel
     if symlink_in_path(home, path):
-        return Plan(target, "symlink", "is a symlink or inside a symlinked folder; unstow the dotfiles `agents` package first")
+        return Plan(target, "symlink", "is a symlink or inside a symlinked folder, such as a stow link; remove the link first")
     not_ours = "exists but was not installed by vaibes" if recorded is None else "was changed since the last install"
 
     if not path.exists():
-        new = render_block(target.content) if target.block else target.content
-        return Plan(target, "missing", new=new)
+        return Plan(target, "missing", new=render_block(target.content))
     if not path.is_file():
         return Plan(target, "changed locally", "is not a regular file")
     current = decode(path.read_bytes())
 
-    if target.block:
-        try:
-            parts = split_block(current)
-        except BadMarkers:
-            return Plan(target, "bad markers", "has malformed vaibes markers; fix or remove them by hand")
-        new = with_block(current, target.content)
-        if parts is None:
-            return Plan(target, "missing", new=new)
-        existing = parts[1]
-        if existing == target.content:
-            return Plan(target, "ok")
-        if sha256(existing) == recorded:
-            return Plan(target, "outdated", new=new)
-        return Plan(target, "changed locally", "block " + not_ours)
-
-    if current == target.content:
-        if target.mode is not None and path.stat().st_mode & 0o777 != target.mode:
-            return Plan(target, "outdated", new=current)
+    try:
+        parts = split_block(current)
+    except BadMarkers:
+        return Plan(target, "bad markers", "has malformed vaibes markers; fix or remove them by hand")
+    new = with_block(current, target.content)
+    if parts is None:
+        return Plan(target, "missing", new=new)
+    existing = parts[1]
+    if existing == target.content:
         return Plan(target, "ok")
-    if sha256(current) == recorded:
-        return Plan(target, "outdated", new=target.content)
-    return Plan(target, "changed locally", not_ours)
+    if sha256(existing) == recorded:
+        return Plan(target, "outdated", new=new)
+    return Plan(target, "changed locally", "block " + not_ours)
 
 
-def write_atomic(path: Path, data: bytes, mode: Optional[int]) -> None:
+def write_atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    if mode is None:
-        mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -258,7 +203,7 @@ def load_state(home: Path) -> Dict[str, str]:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="install.py",
-        description="Install the vaibes agent rules, role files, Claude and agy agent files, and agent-role.",
+        description="Install the vaibes rules into each agent's startup file.",
     )
     parser.add_argument("--check", action="store_true", help="report each target's status and write nothing")
     parser.add_argument("agents", nargs="+", metavar="AGENT", choices=AGENTS, help="one or more of: " + ", ".join(AGENTS))
@@ -290,7 +235,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for plan in plans:
         target = plan.target
         if plan.new is not None:
-            write_atomic(home / target.rel, encode(plan.new), target.mode)
+            write_atomic(home / target.rel, encode(plan.new))
             print(f"wrote     {target.label}")
         else:
             print(f"unchanged {target.label}")
@@ -298,7 +243,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if new_state != state:
         data = json.dumps({"hashes": new_state}, indent=2, sort_keys=True) + "\n"
-        write_atomic(home / STATE, data.encode("utf-8"), None)
+        write_atomic(home / STATE, data.encode("utf-8"))
     return 0
 
 

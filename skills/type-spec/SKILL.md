@@ -188,4 +188,4 @@ Start from [templates/type-spec.md](templates/type-spec.md) when a full structur
 
 Finish with a design-only handoff that uses local vocabulary, grounds requirements in local precedent, evidence, or open questions, preserves agreed decisions, and gives unresolved material choices enough evidence for a recommendation. Include the contracts, call stacks, file mapping, and proportionate test plan needed for another engineer to implement the change safely.
 
-State **Accept when** (what makes the design ready to implement) and **Stop and ask if** (open questions that block implementation). The design is not ready, and must not go to `breakdown`, until its Validation section passes every item under "Complete or incomplete" in [../handoff/references/validation.md](../handoff/references/validation.md).
+State **Accept when** (what makes the design ready to implement) and **Stop and ask if** (open questions that block implementation). The design is not ready, and must not go to `delegate`, until its Validation section passes every item under "Complete or incomplete" in [../handoff/references/validation.md](../handoff/references/validation.md).

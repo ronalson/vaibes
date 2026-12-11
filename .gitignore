@@ -3,5 +3,5 @@
 .agents/skills/
 __pycache__/
 
-# Working notes: session logs, packets, specs, and copied reference docs.
+# Working notes: session logs, task and result files, specs, and copied reference docs.
 context/

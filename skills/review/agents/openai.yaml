@@ -1,5 +1,5 @@
 interface:
   display_name: "Review"
-  short_description: "Review a diff with a second model and judge each finding"
+  short_description: "Review with the other main tool and judge each finding"
 policy:
   allow_implicit_invocation: false
