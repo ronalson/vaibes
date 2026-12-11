@@ -45,7 +45,7 @@ Before mutating for actionable work, say in one or two sentences what done looks
 - Before deep work, confirm access and tools the task needs.
 - Match verification depth to risk.
 - Report checks you could not run and failures that remain.
-- Each repository's verification skill lives in `.claude/skills/verify-<app>/`. It is the single source of truth for proving behavior; create it with `/create-verification-skill` and keep it current with `/maintain-verification-skill`.
+- When a repository has a verification skill in `.claude/skills/verify-<app>/`, it is the single source of truth for proving behavior; keep it current with `/maintain-verification-skill`. `/create-verification-skill` adds one where it would help.
 
 ## Commits and Pull Requests
 
