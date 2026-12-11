@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Hand work to other agents running in Rex panes the user can watch: a worker in its own worktree and tab, on this machine or another Rex host such as a remote dev box, or Pi with another model. Each agent gets a task file and writes a result file. Use when the user asks to delegate, run a spec's phases, offload work to another machine, or try another model.
+description: Hand work to other agents running in Rex panes the user can watch, such as a worker in its own worktree and tab, on this machine or another Rex host such as a remote dev box, or Pi with another model. Each agent gets a task file and writes a result file. Use when the user asks to delegate, run a spec's phases, offload work to another machine, or try another model.
 ---
 
 # Delegate
