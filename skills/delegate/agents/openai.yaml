@@ -1,5 +1,5 @@
 interface:
   display_name: "Delegate"
-  short_description: "Run a spec's phases as worker agents and merge them"
+  short_description: "Hand work to agents in Rex panes, here or on another host"
 policy:
   allow_implicit_invocation: false

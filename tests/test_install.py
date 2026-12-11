@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = ("install.py", "rules", "roles", "claude-agents", "bin")
+SOURCES = ("install.py", "rules")
 STATE = ".config/vaibes/install-state.json"
 BEGIN_PREFIX = "<!-- BEGIN vaibes rules"
 END_LINE = "<!-- END vaibes rules -->"
@@ -77,25 +77,6 @@ class InstallTest(unittest.TestCase):
 
     def test_fresh_install_creates_all_targets(self):
         self.assertExit(self.install("claude", "agy"), 0)
-
-        copies = {
-            ".local/bin/agent-role": "bin/agent-role",
-            ".config/agent-roles/scout.md": "roles/scout.md",
-            ".config/agent-roles/reviewer.md": "roles/reviewer.md",
-            ".claude/agents/reviewer.md": "claude-agents/reviewer.md",
-            ".claude/agents/scout.md": "claude-agents/scout.md",
-            ".claude/agents/worker.md": "claude-agents/worker.md",
-        }
-        for target, source in copies.items():
-            self.assertEqual((self.home / target).read_bytes(), (self.src / source).read_bytes(), target)
-        self.assertTrue(os.access(self.home / ".local/bin/agent-role", os.X_OK))
-
-        for role in ("scout", "reviewer"):
-            text = (self.home / f".gemini/config/agents/vaibes-{role}.md").read_text()
-            header, body = text.split("---\n\n", 1)
-            self.assertIn(f"name: vaibes-{role}\n", header)
-            self.assertIn("tools: [read_file]\n", header)
-            self.assertEqual(body, self.source(f"roles/{role}.md"))
 
         for target in (".claude/CLAUDE.md", ".gemini/GEMINI.md"):
             text = (self.home / target).read_text()
@@ -177,37 +158,34 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn("## Delegation", (self.home / ".pi/agent/AGENTS.md").read_text())
 
     def test_refuses_symlink_and_writes_nothing(self):
-        # A stow-style link to an identical file, so only the symlink rule can
-        # refuse it. It comes after agent-role in install order.
-        linked = self.root / "dotfiles/scout.md"
-        linked.parent.mkdir()
-        shutil.copy2(self.src / "claude-agents/scout.md", linked)
-        link = self.home / ".claude/agents/scout.md"
-        link.parent.mkdir(parents=True)
-        link.symlink_to(linked)
+        # A stow-style folder link: CLAUDE.md looks like a regular file, but a
+        # write would land in the folder the link points to. The agy target
+        # comes first in install order, so it shows that nothing is written.
+        linked = self.root / "dotfiles/claude"
+        linked.mkdir(parents=True)
+        (self.home / ".claude").symlink_to(linked)
 
-        result = self.install("claude")
+        result = self.install("claude", "agy")
 
         self.assertExit(result, 1)
         self.assertIn("symlink", result.stderr)
-        self.assertFalse((self.home / ".local/bin/agent-role").exists())
-        self.assertFalse((self.home / ".claude/CLAUDE.md").exists())
+        self.assertFalse((self.home / ".gemini/GEMINI.md").exists())
+        self.assertFalse((linked / "CLAUDE.md").exists())
         self.assertFalse((self.home / STATE).exists())
-        self.assertTrue(link.is_symlink())
 
     def test_refuses_local_edit(self):
         self.assertExit(self.install("claude"), 0)
-        target = self.home / ".config/agent-roles/scout.md"
-        target.write_text(target.read_text() + "A local edit.\n")
-        edited = target.read_bytes()
-        role = self.src / "roles/scout.md"
-        role.write_text(role.read_text() + "A new upstream line.\n")
+        claude_md = self.home / ".claude/CLAUDE.md"
+        claude_md.write_text(claude_md.read_text().replace(END_LINE, "A local edit.\n" + END_LINE))
+        edited = claude_md.read_bytes()
+        global_md = self.src / "rules/global.md"
+        global_md.write_text(global_md.read_text() + "- A new shared rule.\n")
 
         result = self.install("claude")
 
         self.assertExit(result, 1)
         self.assertIn("changed since the last install", result.stderr)
-        self.assertEqual(target.read_bytes(), edited)
+        self.assertEqual(claude_md.read_bytes(), edited)
 
     def test_refuses_malformed_markers(self):
         claude_md = self.home / ".claude/CLAUDE.md"
@@ -228,19 +206,19 @@ class InstallTest(unittest.TestCase):
 
     def test_check_reports_drift_without_writing(self):
         self.assertExit(self.install("claude"), 0)
-        worker = self.home / ".claude/agents/worker.md"
-        worker.write_text(worker.read_text() + "A local edit.\n")
+        claude_md = self.home / ".claude/CLAUDE.md"
+        claude_md.write_text(claude_md.read_text().replace(END_LINE, "A local edit.\n" + END_LINE))
         before = self.snapshot()
 
         result = self.install("--check", "claude")
 
         self.assertExit(result, 1)
-        self.assertIn("changed locally  ~/.claude/agents/worker.md", result.stdout)
+        self.assertIn("changed locally  ~/.claude/CLAUDE.md", result.stdout)
         self.assertEqual(self.snapshot(), before)
 
     def test_unknown_agent_is_usage_error(self):
         self.assertExit(self.install("foo"), 2)
-        self.assertFalse((self.home / ".local").exists())
+        self.assertEqual(self.snapshot(), {})
 
 
 if __name__ == "__main__":

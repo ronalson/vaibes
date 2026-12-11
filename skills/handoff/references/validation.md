@@ -1,6 +1,6 @@
 # Validation section
 
-Every spec in this workflow carries a `## Validation` section that says how the work will be proven. `handoff` and `type-spec` both write it from this file, and `breakdown` checks it against this file before splitting a spec.
+Every spec in this workflow carries a `## Validation` section that says how the work will be proven. `handoff` and `type-spec` both write it from this file, and `delegate` and `review` check work against it.
 
 ## Shape
 
@@ -37,7 +37,7 @@ Write these five H3 subsections, in this order, under `## Validation`:
 
 ## Complete or incomplete
 
-A Validation section is complete when every item below holds. Anything else is incomplete, and the spec is not ready for `breakdown`.
+A Validation section is complete when every item below holds. Anything else is incomplete, and the spec is not ready for `delegate`.
 
 1. The spec has a `## Validation` heading with all five H3 subsections, in the order above.
 2. **Feature map** lists at least one feature file and sub-feature ID from an existing `verify-<app>` map, or states that the repo has no `verify-<app>` skill and points to `/create-verification-skill`. When the change adds or renames something users see, it also gives the verify-skill search, and Files lists each match or marks it `not affected`.
@@ -47,4 +47,4 @@ A Validation section is complete when every item below holds. Anything else is i
 6. **Manual checks** lists at least one step, or says `None`.
 7. No subsection contains template placeholders (`<...>`), `TODO`, or `TBD`.
 
-When a spec fails a check, name the failed item numbers and what is missing. Fix the spec, or ask the user for what only they know. Do not split or implement a spec with an incomplete Validation section.
+When a spec fails a check, name the failed item numbers and what is missing. Fix the spec, or ask the user for what only they know. Do not implement a spec with an incomplete Validation section.

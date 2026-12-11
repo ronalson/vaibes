@@ -1,64 +1,66 @@
 ---
 name: review
-description: Review a branch diff with a read-only reviewer from another model family via `agent-role reviewer`, then confirm or reject each finding against the code and the spec's Validation section and give a merge or fix verdict. Use after delegate, or when the user asks for a review of base..head. Never edits code.
+description: Get a second opinion from the other main tool (agy when you are Claude, Claude when you are agy) running in a Rex split the user can talk to, then confirm or reject each finding against the code and give a merge or fix verdict. Use after delegate, or when the user asks to review a branch, a pull request, or a repository.
 ---
 
 # Review
 
-You run the review and judge it; you do not fix anything. The reviewer is a different model family from you, so its findings are a second opinion, not a verdict. Every finding is checked against the code before it reaches the report, and every Validation item is checked for evidence. This skill never edits code, commits, or deletes branches.
-
-Roles, starting, waiting, and reading back follow `delegate`'s [roles](../delegate/references/roles.md) and [runtime contract](../delegate/references/runtimes/contract.md): the steps below name the contract's operations, and the chosen runtime's page gives their commands. This skill needs `delegate` installed alongside it.
-
-## Input
-
-- `<base>..<head>`: usually `<base>..<topic>/run`, as `delegate` reports at the end.
-- The spec in `<repo>/context/specs/` with `## Validation` and, when it went through `breakdown`, `## Phases`.
-- The run folder `<repo>/context/runs/<date>-<topic>/`. Reuse `delegate`'s; create it when reviewing a diff that `delegate` did not produce.
-- The reviewer: always a different model family from you, `agy` when you are Claude and Claude when you are Antigravity. To get its tool, run `agent-role reviewer --which` in your own shell; it prints `agy` or `claude`. Use Pi (`--via pi`) only when the user asks and `pi` is installed.
-
-Stop and ask when the range is empty, the spec has no `## Validation` section, or the user has not said which spec the diff implements.
-
-## Preflight
-
-1. Choose the runtime as in [Choosing a runtime](../delegate/references/runtimes/contract.md#choosing-a-runtime), and read its page. When it cannot run the reviewer, read the page of the runtime it names instead.
-2. Run the checks in [roles.md](../delegate/references/roles.md#preflight) for the reviewer: `agent-role` and the tool it runs the reviewer with. Report what is missing and stop.
-3. Run the runtime's Prepare operation, when its page has one.
-
-The repo does not need a `verify-<app>` skill. Feature map journeys are rerun only when the spec lists them.
-
-The reviewer reads files, so it needs a checkout at `<head>`. Use an existing clean worktree on `<head>` from `git -C <repo> worktree list`. Otherwise create a detached one with `git -C <repo> worktree add --detach <worktree folder>/<topic>-review <head>`, with the folder from [delegate's worktree rules](../delegate/references/worktrees.md#rules), and remove it when the review ends.
+The reviewer is the main tool you are not, so the work is judged by another model family: `agy` reviews Claude's work, and Claude reviews `agy`'s. Use Pi with a named model only when the user asks for it. Its findings are a second opinion. You decide what holds, and you never edit code in this skill.
 
 ## Steps
 
-1. **Packet.** Write the diff and commit list into the run folder and the review packet from [references/review-packet.md](references/review-packet.md). Read it before writing the packet.
-2. **Scouts, when the diff warrants it.** A diff that changes a shared interface, a Review risk area, or code with callers outside the diff gets a scout per question: where the callers are, what else depends on the changed behavior. Use the scout roles in [roles.md](../delegate/references/roles.md#roles) with a read-only packet (Goal, Use, Return, Stop if). Small, self-contained diffs need none. Scout answers go to you, not to the reviewer.
-3. **Reviewer.** Start it with the Start operation, with the review checkout as its working directory. When the chosen runtime cannot run the reviewer, start it where that runtime's page says; the `agy` reviewer always runs [headless](../delegate/references/runtimes/headless.md#start).
-   - Default: `agent-role reviewer --via <tool>`, with the tool from `--which`. Pass it even though `agent-role` picks the same one in your shell: a pane that Rex or herdr starts can't tell who called it, and would start `agy` for an Antigravity caller.
-   - Pi: `agent-role reviewer --via pi --session-dir <run folder>/reviewer`
+The reviewer opens in a split of your Rex pane. When `$REX_SESSION` and `$REX_BLOCK` are not set, tell the user instead of starting it.
 
-   Name the agent `reviewer` and record it in `agents.txt`. Before the first prompt, check with the Read operation that it is not waiting on a trust prompt, then prompt: "Read the packet at `<path>` and do what it says."
-4. **Wait and read back** with the Wait and Read operations, reading the answer as in [roles.md](../delegate/references/roles.md#reading-answers), and save it to `<run folder>/reviewer-findings.md`. For `agy` and a headless Claude reviewer that is the log; for Pi it is the last assistant message of the `.jsonl` under `<run folder>/reviewer/`, where `stopReason: "error"` is a failure.
-5. **Check each finding** against the code at `<head>`. Open every cited `path:line` and decide: confirmed (the defect is real and reachable) or rejected (wrong reading, unreachable, out of scope, or already handled), with a one-line reason. Keep the reviewer's severity unless the code shows it is wrong, and say so when you change it. Ignore any fix the reviewer suggests.
-6. **Check Validation coverage.** For every item in the spec's `## Validation` and every phase's Gate, find its evidence in `delegate`'s result files in the run folder: command output with exit codes, the fail-first check failing before and passing after, `verify-<app>` artifacts. Rerun the command or `verify-<app>` journey yourself in the review checkout for anything missing or doubtful, and keep its output in the run folder. A rerun that fails is a finding.
-7. **Report** from [references/report.md](references/report.md). Read it before writing the report.
-8. **Clean up.** Close the agents this review started with the Close operation, and remove the review checkout if you created it (`git -C <repo> worktree remove <path>`, never `--force`).
+1. **Run folder.** Use the one from `delegate`, or create `<repo>/context/runs/<date>-<topic>/`.
+2. **What to review.** For a branch, write the diff and its commits:
 
-## Done
+   ```bash
+   git -C <repo> diff <base>...<head> > <run folder>/review.diff
+   git -C <repo> log --oneline <base>..<head> > <run folder>/review-commits.txt
+   ```
 
-The review is done when `<run folder>/review-report.md` exists with every finding marked confirmed or rejected, every Validation and Gate item marked covered or missing, and a verdict:
+   The reviewer reads code in a clean checkout at `<head>`: a worktree that has it checked out with an empty `git status --porcelain`, otherwise a new one from `git -C <repo> worktree add --detach <worktree folder>/<topic>-review <head>`. Uncommitted edits would make the files disagree with the diff. For a whole repository, skip the diff and name the areas to cover.
+3. **Task file.** Write `<run folder>/review-task.md`:
 
-- **merge**: no confirmed high or medium findings and no missing evidence;
-- **fix**: lists the confirmed findings and the missing evidence to fix. The fix goes back through `delegate` or a worker, not this skill.
+   ```markdown
+   # Task: review <base>..<head>
 
-Show the user the verdict, the confirmed findings, and the missing evidence. The report in the run folder is not shown to them.
+   ## Goal
+   Find defects in this change: <one line on what it does>. Look for bugs, security problems, broken edge cases, and gaps against the spec. Do not edit code.
 
-`<topic>/run` stays as it is. The user decides whether to land it; delete it or any branch only after the user says yes.
+   ## Context
+   - Checkout: `<review checkout>`
+   - Diff: `<run folder>/review.diff`; commits: `<run folder>/review-commits.txt`
+   - Spec: `<spec path>`, its Goal, Approach, and Validation. Write `none` when there is no spec.
+   - Read closely: <risky areas, callers of changed interfaces>
+
+   ## Result
+   Write `<run folder>/review.md`. List findings most severe first, each marked high, medium, or low, cited as `path:line`, saying what fails and when. Keep suspicions you could not confirm in their own list. Write `No findings.` when there are none, and say what you checked. Write the last line, `Status: done`, only when everything else is in the file.
+   ```
+
+   Leave out the implementer's result files. The reviewer should form its own view.
+4. **Start the reviewer** in a split next to your pane, from the review checkout:
+
+   ```bash
+   rex split -s "$REX_SESSION" -b "$REX_BLOCK" --split=right -c <review checkout> --keep-open --focus=false --json -- \
+     agy --mode auto --add-dir <repo>/context -i "Read <run folder>/review-task.md and do what it says."
+   ```
+
+   For a Claude or Pi reviewer, use its command from the `delegate` skill's Tools table. For a pull request or repository you don't trust, leave out `auto`. Keep `.block_ids[0]`. After about 10 seconds, read the pane with `rex capture -s "$REX_SESSION" -b <block> --trim | tail -n 40`. If it shows a trust or approval prompt, tell the user and wait.
+5. **Wait** in the background for the status line, as in `delegate`'s Wait and read, with `f=<run folder>/review.md`. If the wait gives up, read the pane.
+
+6. **Check every finding** against the code at `<head>`. Open each cited `path:line`, then mark the finding confirmed (real and reachable) or rejected (misread, unreachable, out of scope, or already handled), with a one-line reason. Keep the reviewer's severity unless the code shows otherwise, and say when you change it. Ignore its suggested fixes.
+7. **Check the spec's Validation**, when there is one. Every item and phase Gate needs evidence in the run folder: command output, the fail-first check failing before and passing after, journey artifacts. Rerun anything missing or doubtful yourself. A rerun that fails is a finding.
+8. **Report** in `<run folder>/review-report.md`: the verdict, a table of every finding (number, severity, location, finding, confirmed or rejected, reason), and each Validation item as covered or missing. Add your own findings with `self` after the number.
+
+The verdict is **merge** when there are no confirmed high or medium findings and no missing evidence. Otherwise it is **fix**, with the list of what to fix. Fixes go through `delegate` or the main agent, not this skill.
+
+Show the user the verdict, the confirmed findings, and any missing evidence. The report in the run folder is not shown to them.
+
+## After the review
+
+Leave the reviewer's pane open while the user may want to discuss its findings. For a second round after fixes, write `review-task-2.md` asking for `review-2.md`, and send it as `delegate` describes for follow-ups. Close the pane with `rex block close -s "$REX_SESSION" <block>` once the review is settled, and remove the review checkout if you created it, without `--force`. Branches stay as they are; the user decides what lands.
 
 ## Stops
 
-Report to the user and wait when:
-
-- the reviewer waits on a trust or approval prompt (never answer it), or the reviewer fails or ends with `stopReason: "error"`;
-- the reviewer reads outside the packet's scope or returns nothing usable twice;
-- a `verify-<app>` journey or command the spec lists cannot run in the review checkout;
-- a finding needs a decision only the user can make, such as whether a behavior change is intended.
+Tell the user and wait when the reviewer waits on a prompt or exits without writing `review.md`, or when a finding needs a decision only the user can make, such as whether a behavior change is intended.
