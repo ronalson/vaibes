@@ -36,7 +36,7 @@ END_PREFIX = "<!-- END vaibes rules"
 RULES_TARGETS = {
     "agy": (".gemini/GEMINI.md", True),
     "claude": (".claude/CLAUDE.md", True),
-    "codex": (".codex/AGENTS.md", True),
+    "codex": (".codex/AGENTS.md", False),
     "pi": (".pi/agent/AGENTS.md", False),
 }
 

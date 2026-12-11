@@ -20,12 +20,12 @@ npx skills@latest add ronalson/vaibes
 | --- | --- | --- |
 | `claude` | `~/.claude/CLAUDE.md` | `global.md` + `delegation.md` |
 | `agy` | `~/.gemini/GEMINI.md` | `global.md` + `delegation.md` |
-| `codex` | `~/.codex/AGENTS.md` | `global.md` + `delegation.md` |
+| `codex` | `~/.codex/AGENTS.md` | `global.md` only |
 | `pi` | `~/.pi/agent/AGENTS.md` | `global.md` only |
 
 ### How the agents work together
 
-Claude Code and Antigravity (`agy`) are the two main tools, and each reviews the other's work. Pi runs any other model from radius or OpenRouter when one is wanted. Every agent runs as an interactive session in a Rex pane, on this machine or another Rex host, with a task file in and a result file out. Each tool uses the model from its own settings, so vaibes names no models: switching subscriptions changes the tools' settings, not this repository. The `delegate` and `review` skills hold the commands.
+Claude Code and Antigravity (`agy`) are the two main tools, and each reviews the other's work. Pi runs any other model from its providers, such as radius or OpenRouter, when one is wanted, and runs quick read-only scouts with the model in `PI_SCOUT_MODEL`. Every agent runs as an interactive session in a Rex pane, on this machine or another Rex host, with a task file in and a result file out. Each tool uses the model from its own settings, so vaibes names no models: switching subscriptions changes the tools' settings, not this repository. The `delegate` and `review` skills hold the commands.
 
 ### Usage
 
@@ -75,7 +75,7 @@ Machines set up before the role agents were dropped also have files that the ins
 
 ### Changing the setup
 
-- **New main tool**: replace it in `rules/delegation.md` and in the Tools table of `skills/delegate/SKILL.md`. If it reads global rules from a file, add that file to `RULES_TARGETS` and `AGENTS` in `install.py`, to the table above, and to a test in `tests/test_install.py`.
+- **New main tool**: replace it in `rules/delegation.md`, the Tools table of `skills/delegate/SKILL.md`, and the reviewer pairing in `skills/review/SKILL.md`. If it reads global rules from a file, add that file to `RULES_TARGETS` and `AGENTS` in `install.py`, to the table above, and to a test in `tests/test_install.py`.
 - **New model**: nothing to change here. Set it in the tool's own settings.
 
 Then run `python3 -m unittest discover -s tests -v`, and `python3 install.py --check` with each machine's agents.
