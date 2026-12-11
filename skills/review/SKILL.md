@@ -9,6 +9,8 @@ The reviewer is the main tool you are not, so the work is judged by another mode
 
 ## Steps
 
+The reviewer opens in a split of your Rex pane. When `$REX_SESSION` and `$REX_BLOCK` are not set, tell the user instead of starting it.
+
 1. **Run folder.** Use the one from `delegate`, or create `<repo>/context/runs/<date>-<topic>/`.
 2. **What to review.** For a branch, write the diff and its commits:
 

@@ -9,7 +9,7 @@ Start other agents as interactive sessions in Rex, give each a task file, and re
 
 For a review, use the `review` skill. It starts its reviewer the same way.
 
-This needs Rex: `$REX_SESSION` and `$REX_BLOCK` are set when you run in a Rex pane. When they are not, tell the user instead of starting agents.
+Agents in panes need Rex. On this machine, `$REX_SESSION` and `$REX_BLOCK` are set when you run in a Rex pane; when they are not, tell the user instead of opening panes here. Scouts, and runs on another Rex host, don't need them.
 
 ## Tools
 
@@ -32,7 +32,7 @@ Pick the tool the user asks for. Otherwise a worker is the same tool as you, and
 A scout answers one read-only question fast, such as where something is called or what a log says. It runs once in Pi with the machine's scout model and only read tools, and prints its answer, so it needs no pane, task file, or result file:
 
 ```bash
-pi -p --model "$PI_SCOUT_MODEL" --tools read,grep,find,ls "<question, with the paths it should read>" < /dev/null
+pi -p --model "$PI_SCOUT_MODEL" --tools read,grep,find,ls '<question, with the paths it should read>' < /dev/null
 ```
 
 `PI_SCOUT_MODEL` is set in the machine's shell config. When it is unset, say so instead of picking a model. Check what a scout reports before relying on it.
@@ -96,7 +96,7 @@ Wait in the background for the result file's status line, so you are told when i
 
 ```bash
 f=<run folder>/<name>-result.md
-for i in $(seq 240); do tail -n 3 "$f" 2>/dev/null | grep -q '^Status: ' && break; sleep 15; done; tail -n 1 "$f"
+for i in $(seq 240); do tail -n 3 "$f" 2>/dev/null | grep -q "^Status: " && break; sleep 15; done; tail -n 1 "$f"
 ```
 
 If the wait gives up, or the work takes much longer than it should, read the pane. An agent waiting on a prompt or a question is the user's to answer, so tell them. An agent that exited without a result did not finish.
@@ -133,7 +133,7 @@ The same steps run on another Rex host, such as a remote dev box, so work can co
 
 When the spec has a `## Phases` section (see `handoff`), run it wave by wave:
 
-1. Create an integration worktree on `<topic>/run` from the current HEAD, and add it to `agents.txt` as `run - - - - <path>`. Merge there, never in the main checkout.
+1. Create an integration worktree on `<topic>/run` from the current HEAD, and add it to `agents.txt` as `run <host or local> - - - <path>`. Merge there, never in the main checkout.
 2. Start one worker per phase in the wave, each on `<topic>/<phase>` from `<topic>/run`, with the phase block quoted in its task file.
 3. When every result is in, check each one against its Gate, then merge it with `git -C <integration worktree> merge --no-ff <topic>/<phase>`. Run the gate commands that span phases after the wave merges.
 4. A failed gate gets a new task file to the same agent that quotes what failed. A second failure is a stop.

@@ -25,7 +25,7 @@ npx skills@latest add ronalson/vaibes
 
 ### How the agents work together
 
-Claude Code and Antigravity (`agy`) are the two main tools, and each reviews the other's work. Pi runs any other model from its providers, such as radius or OpenRouter, when one is wanted, and runs quick read-only scouts with the model in `PI_SCOUT_MODEL`. Every agent runs as an interactive session in a Rex pane, on this machine or another Rex host, with a task file in and a result file out. Each tool uses the model from its own settings, so vaibes names no models: switching subscriptions changes the tools' settings, not this repository. The `delegate` and `review` skills hold the commands.
+Claude Code and Antigravity (`agy`) are the two main tools, and each reviews the other's work. Pi runs any other model from its providers, such as radius or OpenRouter, when one is wanted. Workers and reviewers run as interactive sessions in Rex panes, on this machine or another Rex host, with a task file in and a result file out. Quick read-only scouts are one-shot Pi runs with the model in `PI_SCOUT_MODEL`, and print their answer. Each tool uses the model from its own settings, so vaibes names no models: switching subscriptions changes the tools' settings, not this repository. The `delegate` and `review` skills hold the commands.
 
 ### Usage
 
